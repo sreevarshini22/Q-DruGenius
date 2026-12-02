@@ -1,0 +1,28 @@
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Frontend dependencies & build artifacts
+frontend/node_modules/
+frontend/dist/
+
+# Environment configuration files
+.env
+.env.local
+frontend/.env
+frontend/.env.local
+
+# Local runtime SQLite prediction history
+data/*.db
+data/*.sqlite*
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

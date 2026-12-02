@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  }
+}
+
+.rdkit-svg-frame svg {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
