@@ -146,3 +146,89 @@ def test_batch_screening_models_metrics_and_batch_pdf(tmp_path, monkeypatch):
         r_cmp = client.get("/api/models/comparison")
         assert r_cmp.status_code == 200
         assert r_cmp.json()["project_stats"]["qubits"] == 8
+
+
+VERCEL_FRONTEND_ORIGIN = "https://q-dru-genius-hzgexlv99-korrapati-sreevarshinis-projects.vercel.app"
+
+
+def test_cors_preflight_and_vercel_origin_requests(tmp_path, monkeypatch):
+    monkeypatch.setenv("QDG_HISTORY_DB_PATH", str(tmp_path / "cors_test.db"))
+    with TestClient(app) as client:
+        # 1. Preflight OPTIONS for POST with Content-Type and Authorization headers
+        r_opt_post = client.options(
+            "/api/predict/single",
+            headers={
+                "Origin": VERCEL_FRONTEND_ORIGIN,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Content-Type, Authorization",
+            },
+        )
+        assert r_opt_post.status_code == 200
+        assert r_opt_post.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
+        assert r_opt_post.headers.get("access-control-allow-origin") != "*"
+        assert r_opt_post.headers.get("access-control-allow-credentials") != "true"
+        allowed_methods = {
+            m.strip().upper()
+            for m in r_opt_post.headers.get("access-control-allow-methods", "").split(",")
+            if m.strip()
+        }
+        assert {"GET", "POST", "DELETE", "OPTIONS"}.issubset(allowed_methods)
+        allowed_headers = {
+            h.strip().lower()
+            for h in r_opt_post.headers.get("access-control-allow-headers", "").split(",")
+            if h.strip()
+        }
+        assert {"content-type", "authorization"}.issubset(allowed_headers)
+
+        # 2. Preflight OPTIONS for DELETE method
+        r_opt_del = client.options(
+            "/api/history/nonexistent-id",
+            headers={
+                "Origin": VERCEL_FRONTEND_ORIGIN,
+                "Access-Control-Request-Method": "DELETE",
+                "Access-Control-Request-Headers": "Content-Type",
+            },
+        )
+        assert r_opt_del.status_code == 200
+        assert r_opt_del.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
+
+        # 3. Actual cross-origin GET and POST requests from Vercel origin
+        r_get = client.get("/api/health", headers={"Origin": VERCEL_FRONTEND_ORIGIN})
+        assert r_get.status_code == 200
+        assert r_get.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
+
+        r_post = client.post(
+            "/api/molecule/validate",
+            headers={"Origin": VERCEL_FRONTEND_ORIGIN, "Content-Type": "application/json"},
+            json={"smiles": ASPIRIN_SMILES, "molecule_name": "Aspirin"},
+        )
+        assert r_post.status_code == 200
+        assert r_post.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
+
+        # 4. Unauthorized third-party origin must not receive CORS allow header
+        r_blocked = client.options(
+            "/api/health",
+            headers={
+                "Origin": "https://unauthorized.example.com",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert "access-control-allow-origin" not in r_blocked.headers
+
+
+def test_cors_settings_env_handling_and_no_wildcard(monkeypatch):
+    from backend.core.settings import get_cors_origins
+
+    monkeypatch.delenv("QDG_CORS_ORIGINS", raising=False)
+    defaults = get_cors_origins()
+    assert VERCEL_FRONTEND_ORIGIN in defaults
+    assert "http://localhost:5173" in defaults
+    assert "*" not in defaults
+
+    monkeypatch.setenv("QDG_CORS_ORIGINS", "https://preview.example.com/, *, http://localhost:5173")
+    custom = get_cors_origins()
+    assert "https://preview.example.com" in custom
+    assert VERCEL_FRONTEND_ORIGIN in custom
+    assert "http://localhost:5173" in custom
+    assert "*" not in custom
+

@@ -6,14 +6,39 @@ from typing import List, Optional
 
 from config.settings import BASE_DIR
 
+PRODUCTION_FRONTEND_ORIGINS: List[str] = [
+    "https://q-dru-genius-hzgexlv99-korrapati-sreevarshinis-projects.vercel.app",
+]
+
+LOCAL_DEV_ORIGINS: List[str] = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+]
+
+DEFAULT_CORS_ORIGINS: List[str] = PRODUCTION_FRONTEND_ORIGINS + LOCAL_DEV_ORIGINS
+
+
+def _normalize_origin(origin: str) -> str:
+    return origin.strip().rstrip("/")
+
 
 def get_cors_origins() -> List[str]:
-    """Return allowed CORS origins from QDG_CORS_ORIGINS or local Vite defaults."""
-    raw = os.getenv(
-        "QDG_CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
+    """Return explicit allowed CORS origins from QDG_CORS_ORIGINS merged safely with production defaults."""
+    raw = os.getenv("QDG_CORS_ORIGINS", "").strip()
+    configured = (
+        [_normalize_origin(item) for item in raw.split(",") if _normalize_origin(item) and _normalize_origin(item) != "*"]
+        if raw
+        else list(DEFAULT_CORS_ORIGINS)
     )
-    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+    merged: List[str] = []
+    for origin in [*configured, *PRODUCTION_FRONTEND_ORIGINS]:
+        norm = _normalize_origin(origin)
+        if norm and norm != "*" and norm not in merged:
+            merged.append(norm)
+    return merged
 
 
 def get_max_upload_bytes() -> int:
