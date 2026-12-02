@@ -166,7 +166,7 @@ def test_cors_preflight_and_vercel_origin_requests(tmp_path, monkeypatch):
         assert r_opt_post.status_code == 200
         assert r_opt_post.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
         assert r_opt_post.headers.get("access-control-allow-origin") != "*"
-        assert r_opt_post.headers.get("access-control-allow-credentials") != "true"
+        assert r_opt_post.headers.get("access-control-allow-credentials") == "true"
         allowed_methods = {
             m.strip().upper()
             for m in r_opt_post.headers.get("access-control-allow-methods", "").split(",")
@@ -191,11 +191,13 @@ def test_cors_preflight_and_vercel_origin_requests(tmp_path, monkeypatch):
         )
         assert r_opt_del.status_code == 200
         assert r_opt_del.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
+        assert r_opt_del.headers.get("access-control-allow-credentials") == "true"
 
         # 3. Actual cross-origin GET and POST requests from Vercel origin
         r_get = client.get("/api/health", headers={"Origin": VERCEL_FRONTEND_ORIGIN})
         assert r_get.status_code == 200
         assert r_get.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
+        assert r_get.headers.get("access-control-allow-credentials") == "true"
 
         r_post = client.post(
             "/api/molecule/validate",
@@ -204,6 +206,7 @@ def test_cors_preflight_and_vercel_origin_requests(tmp_path, monkeypatch):
         )
         assert r_post.status_code == 200
         assert r_post.headers.get("access-control-allow-origin") == VERCEL_FRONTEND_ORIGIN
+        assert r_post.headers.get("access-control-allow-credentials") == "true"
 
         # 4. Unauthorized third-party origin must not receive CORS allow header
         r_blocked = client.options(
